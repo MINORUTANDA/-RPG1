@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>呼吸メカニクス（試作版）</title>
+<style>
+:root{--fs:1}html.fl{--fs:1.2}
+body{font-family:system-ui,sans-serif;font-size:calc(16px*var(--fs));margin:0;padding:12px;background:#0f1720;color:#e8eef4}
+h1{font-size:calc(18px*var(--fs));margin:0 0 8px}h2{font-size:calc(15px*var(--fs));margin:18px 0 8px;color:#7cc7ff}
+.note{font-size:calc(12px*var(--fs));color:#9fb0c0;line-height:1.6}
+canvas{width:100%;touch-action:none;border:1px solid #345;border-radius:6px;display:none}
+button,select,input{font-size:calc(16px*var(--fs));border-radius:6px;border:1px solid #456;background:#1c2a38;color:#e8eef4;padding:8px}
+.row{display:grid;grid-template-columns:1fr 84px 52px 44px;gap:6px;align-items:center;margin:5px 0;font-size:calc(13px*var(--fs))}
+.row input{width:100%;box-sizing:border-box}
+.row.pending input{background:#5a4a00;border-color:#fc0}
+.row.sel{outline:2px solid #7cc7ff;border-radius:6px}
+.res{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #243;font-size:calc(14px*var(--fs))}
+.res b{font-size:calc(17px*var(--fs));white-space:nowrap}.warn b,.warn small{color:#ff8a80}
+.res em{display:block;font-style:normal;color:#9fb0c0;font-size:calc(11px*var(--fs))}.old em{color:#fc0}
+.main .res b{font-size:calc(24px*var(--fs))}summary{padding:12px 0;font-size:calc(14px*var(--fs))}.alert{color:#ff8a80}
+.card{background:#17232f;border-radius:10px;border-left:6px solid #3ecf8e;padding:10px 12px;margin:10px 0}
+.card.high{border-color:#ff5a52}.card.low{border-color:#4aa8ff}.card.mid{border-color:#ffc53d}.card.none{border-color:#667}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:calc(15px*var(--fs))}.head b{font-size:calc(28px*var(--fs));white-space:nowrap}
+.head u{font-size:calc(12px*var(--fs));text-decoration:none;color:#9fb0c0}.head i{font-style:normal;font-size:calc(11px*var(--fs));color:#9fb0c0}.head em{font-style:normal;font-size:calc(12px*var(--fs));color:#9fb0c0}
+.chip{font-size:calc(12px*var(--fs));font-weight:700;border-radius:99px;padding:2px 10px;background:#3ecf8e;color:#06130d}
+.high .chip{background:#ff5a52}.low .chip{background:#4aa8ff}.mid .chip{background:#ffc53d}.none .chip{background:#889}
+.card small{display:block;color:#9fb0c0;font-size:calc(11px*var(--fs));margin-top:4px}.card details summary{padding:10px 0 2px;color:#7cc7ff}
+dt{font-size:calc(15px*var(--fs));color:#7cc7ff;margin-top:8px;font-weight:700}dd{margin:2px 0 0;font-size:calc(15px*var(--fs));line-height:1.6}
+.ver,.card p{font-size:calc(12px*var(--fs));color:#9fb0c0}.card p.stale{color:#fc0}
+h3{font-size:calc(13px*var(--fs));margin:12px 0 4px;color:#9fb0c0}
+.res small{display:block;color:#9fb0c0;font-size:calc(11px*var(--fs))}
+#status{color:#fc0;font-size:calc(13px*var(--fs));min-height:20px;margin:6px 0}
+
+body{padding:0 12px 96px}header{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+header button{padding:6px 12px}.scr{display:none}.scr.on{display:block}
+.big{display:block;width:100%;text-align:left;font-size:calc(19px*var(--fs));font-weight:700;padding:18px;margin:12px 0;border-radius:12px;min-height:56px}
+.big small{display:block;font-weight:400;font-size:calc(13px*var(--fs));color:#9fb0c0;margin-top:4px}
+.primary{background:#2f81f7;border-color:#2f81f7;color:#fff;font-weight:700}.primary small{color:#dbe9ff}
+#prog{font-size:calc(13px*var(--fs));color:#9fb0c0}.bar{height:6px;background:#243;border-radius:9px;margin:4px 0 10px}.bar i{display:block;height:100%;background:#2f81f7;border-radius:9px}
+#title{font-size:calc(21px*var(--fs));margin:6px 0}#how{font-size:calc(14px*var(--fs));line-height:1.7;color:#c8d4e0}
+#status{font-size:calc(16px*var(--fs));font-weight:700}
+.row{grid-template-columns:1fr 96px 52px 44px;font-size:calc(14px*var(--fs));margin:8px 0}.row.hide{display:none}
+.row.nophoto{grid-template-columns:1fr 96px}.row.nophoto button{display:none}
+footer{position:fixed;left:0;right:0;bottom:0;display:none;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#0f1720;border-top:1px solid #345}
+footer button{min-height:52px;font-size:calc(18px*var(--fs))}footer .primary{flex:2}footer button:first-child{flex:1}
+#help{position:fixed;inset:0;background:#000c;display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#help>div{background:#17232f;border-radius:14px;padding:18px;max-width:360px;width:100%}#help svg{width:100%;height:auto}
+#plan li{margin:8px 0;line-height:1.5}#plan ol{padding-left:22px}#plan .tag{font-size:calc(11px*var(--fs));border-radius:99px;padding:1px 8px;background:#345;margin-left:6px}
+#plan .tag.req{background:#2f81f7;color:#fff}.count{font-size:calc(20px*var(--fs));font-weight:700;margin:12px 0}
+.dev{display:inline-block;background:#ffc53d;color:#201700;font-weight:700;border-radius:8px;padding:6px 12px;font-size:calc(17px*var(--fs));margin:4px 0}
+#sum{border-radius:12px;padding:14px;font-size:calc(19px*var(--fs));font-weight:700;margin:8px 0;background:#123b2b}#sum.bad{background:#5c1c1a}#sum.none{background:#2a3440}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;text-align:center;padding:12px 6px;border-radius:14px;border:3px solid #3ecf8e;background:#10261e;min-height:132px}
+.tile.high{border-color:#ff5a52;background:#3a1716}.tile.low{border-color:#4aa8ff;background:#132b45}.tile.mid{border-color:#ffc53d;background:#33290f}.tile.none{border-color:#556;background:#17202a}
+.tile.sel{outline:3px solid #fff}.tile .nm{font-size:calc(15px*var(--fs));font-weight:700}.tile b{font-size:calc(48px*var(--fs));line-height:1.15}.tile u{text-decoration:none;font-size:calc(12px*var(--fs));color:#b8c6d3}
+.tile .st{font-size:calc(16px*var(--fs));font-weight:700;margin-top:2px}.tile.high .st{color:#ff8a80}.tile.low .st{color:#8cc8ff}.tile.mid .st{color:#ffd166}.tile.ok .st{color:#5ee0a8}
+#detail{background:#17232f;border-radius:12px;padding:12px 14px;margin-top:12px}#detail h3{font-size:calc(17px*var(--fs));color:#fff;margin:0}
+.mean{font-size:calc(17px*var(--fs));font-weight:700;line-height:1.6;margin:10px 0}.formula{background:#0f1720;border-radius:10px;padding:10px;text-align:center;font-size:calc(17px*var(--fs));line-height:1.8}.formula b{font-size:calc(26px*var(--fs))}
+.gauge{position:relative;height:18px;border-radius:9px;margin:30px 0 22px}.gauge i{position:absolute;top:-24px;transform:translateX(-50%);font-style:normal;font-weight:700;font-size:calc(15px*var(--fs));white-space:nowrap}
+.gauge span{position:absolute;top:21px;transform:translateX(-50%);font-size:calc(11px*var(--fs));color:#9fb0c0}
+.slots{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}.slot{border:2px solid #456;border-radius:10px;text-align:center;padding:8px 2px;font-size:calc(12px*var(--fs))}.slot b{display:block;font-size:calc(24px*var(--fs))}
+.slot.high{border-color:#ff5a52}.slot.mid{border-color:#ffc53d}.slot.ok{border-color:#3ecf8e}
+
+.info{margin:10px 0;border-top:1px solid #345}.info div{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #345;font-size:calc(17px*var(--fs));line-height:1.5}
+.info span{flex:0 0 3.5em;color:#7cc7ff;font-weight:700;font-size:calc(15px*var(--fs))}
+.note,.ver,.card p,.res small,.res em{font-size:calc(14px*var(--fs))}.res{font-size:calc(16px*var(--fs))}
+.pt{padding:9px 0;border-bottom:1px solid #345;opacity:.65}.pt.on{opacity:1}.pt>div:first-child{display:flex;justify-content:space-between;font-size:calc(17px*var(--fs))}.pt strong{font-size:calc(22px*var(--fs))}.pt.on strong{color:#ff8a80}
+.pbar{height:8px;background:#2a3846;border-radius:9px;margin:5px 0}.pbar i{display:block;height:100%;background:#ff5a52;border-radius:9px}.pt small{font-size:calc(14px*var(--fs));color:#9fb0c0}
+.tbl{width:100%;border-collapse:collapse;font-size:calc(15px*var(--fs));margin:6px 0}.tbl td,.tbl th{border-bottom:1px solid #345;padding:7px 4px;text-align:left}.tbl th{color:#7cc7ff;font-size:calc(14px*var(--fs))}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chip2{padding:11px 14px;border-radius:99px;border:2px solid #456;background:#1c2a38;color:#e8eef4;font-size:calc(16px*var(--fs))}.chip2.on{background:#2f81f7;border-color:#2f81f7;color:#fff;font-weight:700}
+.recheck{background:#0f2a44;border:2px solid #2f81f7;border-radius:12px;padding:12px 14px;margin:12px 0}.recheck .when{font-size:calc(22px*var(--fs));font-weight:700;margin:2px 0 6px}.recheck dd{font-size:calc(16px*var(--fs))}
+details.fold{background:#122030;border-radius:10px;margin:8px 0;padding:0 12px}details.fold summary{font-size:calc(17px*var(--fs));padding:13px 0;color:#7cc7ff}details.fold dd,details.fold p{font-size:calc(16px*var(--fs));line-height:1.65}details.fold dt{font-size:calc(15px*var(--fs))}
+.hb{display:inline-block!important;width:26px;height:26px;padding:0;border-radius:50%;margin-left:6px;background:#2a3f55;color:#7cc7ff;font-weight:700;font-size:calc(14px*var(--fs));vertical-align:middle}
+.row .mh{display:none;grid-column:1/-1;background:#122030;border-radius:10px;padding:4px 12px 8px}.row.ho .mh{display:block}.mh dt{font-size:calc(14px*var(--fs));color:#7cc7ff;margin-top:8px}.mh dd{font-size:calc(15px*var(--fs));line-height:1.6;margin:2px 0 0}
+.gh{font-size:calc(15px*var(--fs));line-height:1.65;background:#0f2a44;border-left:4px solid #2f81f7;border-radius:6px;padding:8px 10px;margin:4px 0 10px}
+#mprog{display:none;background:#17232f;border-radius:12px;padding:10px 12px;margin:10px 0}#mprog .pc{display:inline-block;border-radius:99px;padding:5px 11px;margin:3px 4px 3px 0;font-size:calc(14px*var(--fs));background:#2b3440}#mprog .pc.ok{background:#1d5c3d;color:#fff}
+.way{display:block;width:100%;text-align:left;border-radius:14px;padding:14px;margin:10px 0;font-size:calc(18px*var(--fs))}.way small{display:block;font-size:calc(14px*var(--fs));font-weight:400;opacity:.85;margin-top:4px}
+
+/* 状態の色と記号：赤▲要対応／黄◆注意／緑✓目安内／紫▼低め／灰—判定なし。青は操作に限定 */
+:root{--c-high:#ff5a52;--c-mid:#ffc53d;--c-ok:#3ecf8e;--c-low:#b79cff}
+.card.low,.tile.low{border-color:var(--c-low)}.tile.low{background:#261d3d}.low .chip{background:var(--c-low)!important}.tile.low .st{color:#d4c5ff}
+.tile .st::before,.chip::before{font-weight:700}
+.tile.high .st::before,.high .chip::before{content:"▲ "}.tile.mid .st::before,.mid .chip::before{content:"◆ "}
+.tile.ok .st::before,.card:not(.high):not(.mid):not(.low):not(.none) .chip::before{content:"✓ "}.tile.low .st::before,.low .chip::before{content:"▼ "}.tile.none .st::before,.none .chip::before{content:"— "}
+.tile.high{border-width:4px;border-style:solid}.tile.mid{border-style:dashed}.tile.low{border-style:double;border-width:5px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:calc(13px*var(--fs));color:#c8d4e0;margin:6px 0}.legend b{font-weight:700}
+.legend .h{color:#ff8a80}.legend .m{color:#ffd166}.legend .o{color:#5ee0a8}.legend .l{color:#d4c5ff}.legend .n{color:#9fb0c0}
+/* 押しやすさ */
+button,select{min-height:48px}input{min-height:48px}header button{min-height:44px;padding:6px 12px}
+.row{grid-template-columns:1fr 108px 56px 56px;gap:8px;margin:12px 0}.row.nophoto{grid-template-columns:1fr 108px}.row input{font-size:calc(19px*var(--fs));text-align:right}
+.hb{width:40px!important;height:40px!important;min-height:0!important}
+.chip2{min-height:48px}summary{min-height:48px;box-sizing:border-box}
+footer{gap:12px;padding-top:12px}footer button{min-height:58px;font-size:calc(19px*var(--fs))}.big{min-height:64px}
+.tile{min-height:140px}
+header{flex-wrap:wrap;gap:6px}header h1{white-space:nowrap;margin:0}header>div{display:flex;gap:6px}header button{font-size:calc(14px*var(--fs));padding:6px 10px;white-space:nowrap}#redos button,#changed,#clear{min-height:48px}
+</style></head><body>
+<header><h1>呼吸メカニクス <small class="note">試作版</small></h1><div><button id="fsz" aria-label="文字の大きさ">文字：標準</button> <button id="home">ホーム</button> <button id="q">使い方</button></div></header>
+
+<section class="scr" id="s_home">
+<div id="title0" style="font-size:calc(20px*var(--fs));font-weight:700">患者さんの状況を選んでください</div>
+<button class="big" data-p="ctl">調節換気<small>VCV・PCV（自発呼吸なし）</small></button>
+<button class="big" data-p="spont">自発呼吸あり<small>PSV、または自発呼吸のあるVCV・PCV</small></button>
+<button class="big" data-p="niv">HFNC・NPPV<small>ROX index・HACORスコア</small></button>
+<div class="note">研究・教育用の試作です。診断や治療の判断には使わないでください。画像は端末内で処理し、送信しません。患者名・IDは写さないでください。</div>
+</section>
+
+<section class="scr" id="s_pt">
+<h2>換気の設定と患者さんの情報</h2>
+<p>モード <select id="mode"></select></p>
+<div id="body"><p>身長 <input id="ht" type="number" inputmode="decimal" style="width:90px"> cm</p>
+<p>性別 <select id="sex"><option value="m">男性</option><option value="f">女性</option></select></p>
+<div class="note">予測体重の計算に使います。</div></div>
+<h2>入力の方法を選ぶ</h2>
+<button class="big primary" id="go_manual">⌨ 手入力で測る（手順ガイド付き）<small>測る順番、見る場所、数値の意味と目安を、入力しながら確認できます</small></button>
+<button class="big" id="go_photo">📷 撮影して読み取る（試作）<small>画面を撮影して数値を読み取ります。読み取った値は必ず目で確認してください</small></button>
+<details class="fold"><summary>撮影する場合の場面一覧</summary><div id="plan"></div></details>
+</section>
+
+<section class="scr" id="s_step">
+<div id="prog"></div><div class="bar"><i id="barfill"></i></div>
+<div id="dev" class="dev"></div><div id="title"></div><div id="how"></div>
+<div id="photo">
+<button class="big primary" id="take">📷 撮影する<small>撮らずに下の欄へ手入力もできます</small></button>
+<input type="file" id="file" accept="image/*" capture="environment" hidden>
+<div id="status"></div>
+<canvas id="cv"></canvas>
+<div id="tools" style="display:none;margin-top:6px"><button id="redo">四隅をやり直す</button> <button id="nobox">この項目は飛ばす</button></div>
+</div>
+<div id="mguide"></div><div id="mprog"></div><div id="fields"></div>
+</section>
+
+<section class="scr" id="s_res">
+<h2>結果</h2>
+<div class="note" id="time"></div>
+<div class="legend"><span class="h"><b>▲</b> 赤：要対応</span><span class="m"><b>◆</b> 黄：注意・判定保留</span><span class="o"><b>✓</b> 緑：目安内</span><span class="l"><b>▼</b> 紫：低め</span><span class="n"><b>—</b> 灰：判定なし</span></div>
+<div id="out"></div>
+<h2>撮り直し・入力し直し</h2><div id="redos"></div>
+<p><button id="changed">設定を変えた（測り直す）</button> <button id="clear">次の患者へ（全消去）</button></p>
+<div class="note">根拠：A＝介入試験あり／B＝予後との関連（観察研究）／C＝食道内圧などと比較した生理学的検証／D＝呼吸生理に基づく評価</div>
+</section>
+
+<footer id="nav"><button id="back">戻る</button><button id="next" class="primary">次へ</button></footer>
+
+<div id="help"><div><div id="hbody"></div><p style="display:flex;justify-content:space-between"><button id="hclose">閉じる</button><button id="hnext" class="primary">次へ</button></p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const G=[
+[["peep","PEEP (cmH2O)"],["ppeak","Ppeak (cmH2O)"],["vte","VTe (mL)"],["pef","最大呼気流量 (L/min)"],["flow","吸気流量 VCV矩形波 (L/min)"],["rr","呼吸数 (/min)"],["ti","吸気時間 (秒)"],["ps","PS (PEEP上)"],["rcexp","RCexp 表示値 (秒)"],["p01","P0.1 (cmH2O)"],["fio2","FiO2 (%)"]],
+[["pplat","Pplat (cmH2O)"]],
+[["peeptot","total PEEP (cmH2O)"],["nadir","閉塞中の最低Paw"]],
+[["spo2","SpO2 (%)"],["pao2","PaO2 (mmHg)"],["paco2","PaCO2 (mmHg)"],["ph","pH"],["hr","心拍数 (/min)"],["gcs","GCS 合計"]]];
+const HEAD=["① 通常換気","② 吸気ホールド","③ 呼気ホールド","④ 血液ガス・バイタル"],F=G.flat(),at={};
+const $=id=>document.getElementById(id);
+
+let all={};try{all=JSON.parse(localStorage.getItem("boxes3"))||{}}catch(e){}
+let path=null,idx=0,steps=[],jump=false,img=null,flat=null,pts=[],sel=null,drag=null,worker=null,shot=null,skipped=new Set();
+const pending=new Set(),key=()=>steps[idx].id+"_"+$("mode").value,cur=()=>all[key()]||(all[key()]={});
+const label=k=>F.find(f=>f[0]===k)[1];
+
+/* 手入力ガイド：各項目の解説。文言は施設で監修して書き換える（[どこを見るか,意味,目安,使い道,注意]） */
+const MAN={
+peep:["人工呼吸器の設定値（または測定値）の「PEEP」","呼気の終わりにも気道にかけ続ける圧です。肺胞がつぶれるのを防ぎます","病態で異なります（重症の肺障害では高めに設定することがあります）","ΔP（＝Pplat−PEEP）、メカニカルパワー、ΔPoccの計算に使います","オートPEEPがあると、実際に肺にかかる呼気終末圧は設定より高くなります（total PEEPで確認）"],
+ppeak:["人工呼吸器の測定値欄「Ppeak」または「PIP」","吸気中の最高気道内圧です。気道抵抗と、肺・胸郭の硬さの両方を反映します","単独の基準はありません。Pplatとの差が大きければ気道抵抗の上昇を疑います","メカニカルパワー、気道抵抗、ΔPL,dynの計算に使います","通常の呼吸のときの値を読みます。ホールド中の値ではありません"],
+vte:["人工呼吸器の測定値欄「VTe」（呼気1回換気量、mL）","実際に肺から出てきた1回換気量です。回路のリークがあると小さく出ます","6〜8 mL/kg（予測体重あたり）が一般的な目安。ARDSでは6前後を目指します","VT/予測体重、静肺コンプライアンス、メカニカルパワーに使います","設定値（VT）ではなく、測定された呼気量を入力します"],
+pef:["波形画面の呼気流量の最大値（L/min）。機種によって表示されません","呼気のときの空気の流れの速さの最大値です","単独の基準はありません","呼気時定数をVTe÷最大呼気流量で近似するときに使います（τの表示値があればそちらを優先）","符号は絶対値で扱います。分からなければ空欄でかまいません"],
+flow:["VCVの設定値「吸気流量」（L/min）","VCVで、吸気のあいだ一定に送る空気の流れの速さです","—","気道抵抗＝（Ppeak−Pplat）÷流量 の計算に使います","矩形波（一定流量）のときだけ使えます。漸減波などでは入力しません"],
+rr:["呼吸器の測定値欄「総呼吸数」。HFNCやNPPVでは1分間数えた値","1分間の呼吸回数です。呼吸の負担の大きさを表します","おおよそ12〜30。35以上は注意（このアプリは「直ちに評価」を表示）","メカニカルパワー、4DPRR、ROX、HACORに使います","自発呼吸があるときは、設定値でなく実際の総呼吸数を読みます。HFNCでは1分間数えるのが確実です"],
+ti:["人工呼吸器の設定値「吸気時間」（秒）","1回の吸気にかける時間です","—","呼気時間（＝60÷呼吸数−吸気時間）を求め、呼気時定数と比べるのに使います","—"],
+ps:["PSVの設定値「PS」（PEEPの上に加える圧）","自発呼吸を助けるために上乗せする圧です","—","PMI（吸気ホールドでの努力の目安）の計算に使います","PEEPの上の値です。PEEPを含めた合計値ではありません"],
+rcexp:["人工呼吸器の測定値欄「RCexp」。表示される機種のみ（秒）","呼気時定数です。肺の空気が抜けるまでの時間の目安で、抵抗×コンプライアンスに相当します","呼気時間は、時定数の3倍以上あるのが目安","呼気時間÷τ（3未満でオートPEEPを疑う）の計算に使います","表示がなければ空欄でかまいません（VTeと最大呼気流量から近似します）"],
+p01:["人工呼吸器の測定値欄「P0.1」または「P0.1測定」ボタンの結果（cmH₂O）","吸気を始めた0.1秒間に気道を閉塞したときの圧の低下です。呼吸ドライブの強さを表します","3.5超は努力が強い、1.0以下は弱い疑い","自発呼吸の強さの評価に使います。過剰な努力や、サポート過多を考えるきっかけになります","自発呼吸があるときだけ意味があります。マイナス表示の機種では、そのまま入力できます（絶対値で扱います）"],
+fio2:["人工呼吸器・HFNC・NPPVの設定値「FiO₂」（%）","吸入する酸素の割合です","—","P/F比、S/F比、ROX、HACORの計算に使います","血液ガスと組み合わせるときは、採血したときのFiO₂を使います"],
+pplat:["吸気ホールド（吸気ポーズ）中の「Pplat」。圧が平らになった値","吸気の終わりに肺胞にかかる圧の目安です。肺が伸ばされすぎていないかを見ます","30未満が目安","Pplat−PEEP＝ΔP（駆動圧）を求めます","自発呼吸がなく、圧が平らになった値を読みます。患者さんが息をすると値が乱れます"],
+peeptot:["呼気ホールド（呼気ポーズ）中の圧。数秒待って圧が一定になった値","オートPEEPを含めた、呼気終末の実際の圧です","PEEPとの差がオートPEEP。3以上は注意","auto-PEEP（total PEEP−PEEP）の計算に使います","圧が一定になるまで待ちます。患者さんの様子を見ながら、短時間で行います"],
+nadir:["呼気ホールド中、患者さんが吸おうとして下がった圧のうち、いちばん低い値","呼気終末に気道を閉塞したときの圧の低下で、吸気努力の大きさを表します","ΔPocc＝最低Paw−PEEP。推定Pmusは約5〜15が目安（15超はリスク域）","ΔPocc、推定Pmus、推定ΔPL,dynの計算に使います","ホールドは1〜2秒、長くても5秒までを目安にします。自発呼吸がある場合のみ"],
+spo2:["ベッドサイドモニターのSpO₂（%）","動脈血の酸素飽和度を、指先などで測った値です","90%未満は直ちに評価","S/F比、ROXに使います","波形が安定してから読みます。97%を超える高い値は、酸素化の過大評価になりやすいです"],
+pao2:["血液ガスの結果「PaO₂」（mmHg）","動脈血に溶けている酸素の圧です。酸素化の程度を表します","P/F比が200未満で酸素化障害が強いと判断します（このアプリの注意域）","P/F比（PaO₂÷FiO₂）、HACORに使います","採血したときのFiO₂と一緒に使います。患者名やIDは入力しません"],
+paco2:["血液ガスの結果「PaCO₂」（mmHg）","動脈血のCO₂の圧です。換気が足りているかを表します","おおよそ35〜45","Ventilatory ratio（死腔の増大の目安）に使います","—"],
+ph:["血液ガスの結果「pH」","血液の酸性・アルカリ性の度合いです","正常は約7.35〜7.45。7.25未満は直ちに評価","HACORスコアに使います","—"],
+hr:["ベッドサイドモニターの心拍数（/min）","1分間の心拍数です。呼吸の負担や循環の状態を反映します","HACORでは120を超えると1点","HACORスコアに使います","—"],
+gcs:["診察で評価した、E（開眼）＋V（言語）＋M（運動）の合計（3〜15）","意識の程度です","15が正常。13以下は意識障害","HACORスコアに使います","鎮静中は意識の評価が難しくなります。直前の鎮静の状況を考えて解釈します"]};
+function manHelp(k){const m=MAN[k];if(!m)return"";const L=["どこを見るか","意味","目安","使い道","注意"];
+  return "<dl>"+m.map((t,i)=>t&&t!=="—"?`<dt>${L[i]}</dt><dd>${t}</dd>`:"").join("")+"</dl>"}
+for(const [k,l] of F){
+  const d=document.createElement("div");d.className="row hide";d.id="r_"+k;
+  d.innerHTML=`<span>${l}<br><small class="note" id="t_${k}"></small></span><input id="v_${k}" type="number" step="any" inputmode="decimal"><button>枠</button><button>✓</button><div class="mh">${manHelp(k)}</div>`;
+  const hb=document.createElement("button");hb.type="button";hb.className="hb";hb.textContent="?";hb.setAttribute("aria-label",l+"の説明");hb.onclick=()=>d.classList.toggle("ho");d.querySelector("span").insertBefore(hb,d.querySelector("span br"));
+  const [box,ok]=[...d.querySelectorAll("button:not(.hb)")];
+  box.onclick=()=>{if(!flat){status("先に撮影してください");return}skipped.delete(k);select(k);$("cv").scrollIntoView()};
+  ok.onclick=()=>{mark(k,false);calc()};
+  d.querySelector("input").oninput=()=>{stamp(k,new Date());mark(k,false);calc()};
+  $("fields").appendChild(d);
+}
+const hm=d=>d.toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"});
+function stamp(k,d){if($("v_"+k).value===""){delete at[k];$("t_"+k).textContent=""}else{at[k]=d;$("t_"+k).textContent=hm(d)}}
+function mark(k,p){p?pending.add(k):pending.delete(k);$("r_"+k).classList.toggle("pending",p)}
+function status(t){$("status").textContent=t}
+function clearKeys(ks){for(const k of ks){$("v_"+k).value="";stamp(k);mark(k,false)}}
+function clearValues(){pickedByUser=false;roxStage=0;clearKeys(F.map(f=>f[0]))}
+
+/* 場面の組み立て */
+function makeSteps(){
+  const m=$("mode").value,sp=path==="spont",V="人工呼吸器",M="ベッドサイドモニター",B="血液ガスの結果";
+  const S=(id,dev,title,how,keys,req,nophoto)=>({id,dev,title,how,keys,req,nophoto});
+  if(m==="hfnc")return[S("hfnc","HFNCの機器","FiO₂の表示","設定FiO₂が分かる画面を撮ります。",["fio2"],true),
+    S("monitor",M,"SpO₂と呼吸数","呼吸数は目で数えた値を手入力してもかまいません。",["spo2","rr"],true)];
+  if(m==="nppv")return[S("monitor",M,"心拍数・呼吸数・SpO₂","バイタルが写るように撮ります。",["hr","rr","spo2"],true),
+    S("blood",B,"pHとPaO₂","結果の画面か印刷を撮ります。患者名・IDは写さないでください。",["ph","pao2"],true),
+    S("other","手入力","FiO₂とGCS","撮影は不要です。",["fio2","gcs"],true,true)];
+  return[
+   S("normal",V,"通常の数値画面","ホールドしていない状態で撮ります。",["peep","ppeak","vte","rr",...(m==="vcv"?["flow"]:[]),...(sp?["p01",...(m==="psv"?["ps"]:[])]:[]),"pef","ti","rcexp","fio2"],true),
+   S("insp",V,"吸気ホールド中の画面","ホールドして圧が平らになった画面を撮ります。"+(sp?"呼吸努力で波形が乱れる場合は参考値です。":""),["pplat"],true),
+   S("exp",V,"呼気ホールド中の画面",sp?"1〜2秒（最大5秒）ホールドし、圧が最も下がった値が見える画面を撮ります。":"total PEEPが見える画面を撮ります。",sp?["nadir","peeptot"]:["peeptot"],sp),
+   S("monitor",M,"SpO₂","SpO₂が写るように撮ります。",["spo2"],false),
+   S("blood",B,"PaO₂とPaCO₂","結果の画面か印刷を撮ります。患者名・IDは写さないでください。",["pao2","paco2"],false)];
+}
+function short(k){return label(k).replace(/ \(.*\)/,"")}
+function showPlan(){const st=makeSteps(),ph=st.filter(x=>!x.nophoto),r=ph.filter(x=>x.req).length;
+  $("plan").innerHTML=`<div class="count">撮影は 必須${r}回${ph.length>r?"＋任意"+(ph.length-r)+"回":""}</div><ol>`+st.map(x=>`<li><b>${x.dev}</b>：${x.title}<span class="tag${x.req?" req":""}">${x.req?"必須":"任意"}</span><br><span class="note">${x.keys.slice(0,4).map(short).join("、")}${x.keys.length>4?" など":""}</span></li>`).join("")+"</ol>"}
+function screen(n){$("next").style.display="";for(const s of ["home","pt","step","res"])$("s_"+s).classList.toggle("on",s===n);
+  $("nav").style.display=n==="home"?"none":"flex";scrollTo(0,0)}
+function resetPhoto(){img=flat=null;pts=[];sel=null;drag=null;skipped.clear();$("cv").style.display="none";$("tools").style.display="none";$("file").value="";status("")}
+function showStep(i){idx=i;const s=steps[i],man=s.id==="manual";resetPhoto();screen("step");
+  $("prog").textContent=man?"手入力":"場面 "+(i+1)+" / "+steps.length+(s.req?"（必須）":"（任意）");$("barfill").style.width=(i+1)/steps.length*100+"%";
+  $("dev").textContent=man?"手入力：分かる項目だけ入力してください":s.nophoto?"手入力":"撮るもの："+s.dev;
+  $("title").textContent=s.title;$("how").textContent=s.how;$("photo").style.display=man||s.nophoto?"none":"block";
+  $("fields").querySelectorAll("h3").forEach(h=>h.remove());
+  for(const [k] of F){const r=$("r_"+k),o=s.keys.indexOf(k);r.classList.toggle("hide",o<0);r.classList.add("nophoto");r.classList.remove("sel")}
+  const groups=man?s.groups:[[null,s.keys]];
+  $("fields").querySelectorAll(".gh").forEach(h=>h.remove());
+  for(const [k] of F)$("r_"+k).classList.remove("ho");
+  for(const [g,ks,how] of groups){if(g){const h=document.createElement("h3");h.textContent=g;$("fields").appendChild(h);if(how){const n=document.createElement("div");n.className="gh";n.textContent=how;$("fields").appendChild(n)}}for(const k of ks)$("fields").appendChild($("r_"+k))}
+  manualGuide(man);
+  nextLabel()}
+function manHow(x){const sp=path==="spont",m=$("mode").value;
+  return {normal:"人工呼吸器の測定値欄を見ます。ホールドしていない、通常の呼吸のときの値です。設定値でなく「測定値」を読みます（PEEP・FiO₂・PS・吸気時間は設定値でかまいません）。分からない項目は空欄で進めます。",
+   insp:"吸気ホールド（吸気ポーズ）のボタンを押し、圧が平らになったところのPplatを読みます。"+(sp?"自発呼吸があるときは、努力で波形が乱れていないか確認します。乱れていれば参考値です。":"患者さんが息をしていない状態で行います。"),
+   exp:sp?"呼気ホールド（呼気ポーズ）を1〜2秒（最大5秒）押します。患者さんが吸おうとして圧が最も下がった値（最低Paw）と、安定した値（total PEEP）を読みます。患者さんの様子を見ながら短時間で行います。":"呼気ホールド（呼気ポーズ）を押し、圧が一定になった値（total PEEP）を読みます。PEEPとの差がオートPEEPです。",
+   monitor:m==="hfnc"?"ベッドサイドモニターのSpO₂を読みます。呼吸数は目で1分間数えた値が確実です。":m==="nppv"?"ベッドサイドモニターの心拍数、SpO₂を読みます。呼吸数は1分間数えた値が確実です。":"ベッドサイドモニターのSpO₂を、波形が安定してから読みます。",
+   blood:"血液ガスの結果から読みます。FiO₂は採血したときの値と合わせます。患者名・IDは入力しません。",
+   hfnc:"HFNC装置に設定したFiO₂を読みます。",
+   other:"FiO₂はNPPVの設定値です。GCSは開眼＋言語＋運動の合計（3〜15）を、診察で評価します。"}[x.id]||x.how}
+function startManual(){const st=makeSteps();
+  steps=[{id:"manual",title:"手入力で測る",how:"",keys:st.flatMap(x=>x.keys),groups:st.map((x,i)=>[(i+1)+". "+x.title+"（"+(x.dev==="手入力"?"診察・設定":x.dev)+(x.req?"":"・任意")+"）",x.keys,manHow(x)]),req:true}];showStep(0)}
+function manualGuide(man){const g=$("mguide"),p=$("mprog");
+  if(!man){g.innerHTML="";p.style.display="none";return}
+  const m=$("mode").value,sp=path==="spont";
+  const flow=steps[0].groups.map(x=>"<li>"+x[0]+"</li>").join("");
+  g.innerHTML=`<details class="fold" open><summary>手入力の進め方</summary>
+   <p>下の番号順に、数値を読んで入力します。分からない項目は空欄で進めてください。入力できた項目から指標が計算されます。</p><ul style="list-style:none;padding-left:4px">${flow}</ul>
+   <dl><dt>コツ</dt><dd>・全部を15分以内にそろえると、同じ時点の値として解釈できます（古い値は「要再測定」になります）</dd>
+   <dd>・各項目の <b>？</b> を押すと、見る場所、意味、目安、使い道が表示されます</dd>
+   <dd>・人工呼吸器は「設定値」と「測定値」が並んで表示されます。迷ったら <b>？</b> の「どこを見るか」を確認します</dd>
+   ${m==="hfnc"||m==="nppv"?"":"<dd>・ホールド操作は、患者さんの様子を見ながら行います。不安定なときは行いません</dd>"}</dl></details>`;
+  p.style.display="block";manualProg()}
+function manualProg(){const p=$("mprog");if(!p||p.style.display!=="block")return;
+  const m=$("mode").value,sp=path==="spont",has=k=>k==="@ht"?$("ht").value!=="":$("v_"+k).value!=="";
+  let L;
+  if(m==="hfnc")L=[["ROX index",["spo2","fio2","rr"]]];
+  else if(m==="nppv")L=[["HACORスコア",["hr","ph","gcs","pao2","fio2","rr"]]];
+  else{L=[["ΔP",["pplat","peep"]],["VT/予測体重",["vte","@ht"]]];
+    if(sp)L.push(["P0.1",["p01"]],["ΔPocc",["nadir","peep"]]);
+    L.push(["メカニカルパワー",m==="vcv"?["ppeak","rr","vte","pplat","peep"]:["ppeak","rr","vte"]])}
+  const nm=k=>k==="@ht"?"身長":short(k);
+  p.innerHTML="<b>入力の進み具合</b>（主な指標）<br>"+L.map(([n,ks])=>{const miss=ks.filter(k=>!has(k));
+    return miss.length?`<span class="pc">${n}：あと ${miss.map(nm).join("、")}</span>`:`<span class="pc ok">✓ ${n}</span>`}).join("")}
+function nextLabel(){if(!steps.length||!$("s_step").classList.contains("on"))return;
+  const empty=steps[idx].keys.every(k=>$("v_"+k).value==="");
+  $("next").textContent=empty?"とばす":jump||idx===steps.length-1?"結果を見る":"次へ"}
+function showResult(){jump=false;screen("res");$("next").textContent="次の患者へ";
+  $("redos").innerHTML="";steps.forEach((s,i)=>{const b=document.createElement("button");b.textContent=s.id==="manual"?"入力し直す":(i+1)+". "+s.dev+"："+s.title;b.style.margin="3px";b.onclick=()=>{jump=true;showStep(i)};$("redos").appendChild(b)});calc()}
+function showPatient(){screen("pt");$("next").style.display="none";showPlan()}
+function goHome(){if(Object.keys(at).length&&!confirm("入力した数値を消去してホームに戻りますか？"))return false;
+  clearValues();$("ht").value="";jump=false;path=null;steps=[];resetPhoto();screen("home");return true}
+document.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{path=b.dataset.p;
+  const o={ctl:[["vcv","VCV"],["pcv","PCV"]],spont:[["psv","PSV"],["vcv","VCV"],["pcv","PCV"]],niv:[["hfnc","HFNC"],["nppv","NPPV"]]}[path];
+  $("mode").innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");$("body").style.display=path==="niv"?"none":"block";showPatient()});
+$("home").onclick=goHome;
+function setFs(l){document.documentElement.classList.toggle("fl",l);$("fsz").textContent=l?"文字：大":"文字：標準";try{localStorage.setItem("fsz",l?"1":"0")}catch(e){}}
+$("fsz").onclick=()=>setFs(!document.documentElement.classList.contains("fl"));
+try{if(localStorage.getItem("fsz")==="1")setFs(true)}catch(e){}
+$("back").onclick=()=>{if($("s_res").classList.contains("on"))showStep(steps.length-1);
+  else if($("s_step").classList.contains("on")){if(jump)showResult();else if(idx>0)showStep(idx-1);else showPatient()}
+  else goHome()};
+function checkHeight(){const h=Number($("ht").value);
+  if(path!=="niv"&&$("ht").value!==""&&!(h>=130&&h<=220)){alert("身長は130〜220 cmで入力してください");return false}
+  return !(path!=="niv"&&$("ht").value===""&&!confirm("身長がないとVT/予測体重を計算できません。進みますか？"))}
+$("go_photo").onclick=()=>{if(!checkHeight())return;steps=makeSteps();showStep(0)};
+$("go_manual").onclick=()=>{if(checkHeight()){startManual()}};
+$("next").onclick=()=>{
+  if(0){}
+  else if($("s_step").classList.contains("on")){
+    if(steps[idx].keys.some(k=>pending.has(k))&&!confirm("黄色の値は未確認のため計算に使いません。このまま進みますか？"))return;
+    if(jump||idx===steps.length-1)showResult();else showStep(idx+1)}
+  else $("clear").onclick()};
+$("mode").onchange=()=>{clearValues();showPlan()};
+$("changed").onclick=()=>{if(!confirm("測定値を消去して、最初の場面から測り直しますか？"))return;clearValues();showStep(0)};
+$("clear").onclick=()=>{if(!confirm("この患者さんの数値をすべて消去しますか？"))return;clearValues();$("ht").value="";path=null;steps=[];resetPhoto();screen("home")};
+
+/* 撮影と読み取り */
+const cv=$("cv"),cx=cv.getContext("2d"),CORNER=["左上","右上","右下","左下"];
+$("take").onclick=()=>{$("file").value="";$("file").click()};
+$("file").onchange=e=>{const f=e.target.files[0];if(!f)return;
+  const im=new Image();im.onload=()=>{const s=Math.min(1,2000/Math.max(im.width,im.height));
+    const c=document.createElement("canvas");c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);
+    clearKeys(steps[idx].keys);img=c;shot=new Date(f.lastModified||Date.now());skipped.clear();reset();calc();URL.revokeObjectURL(im.src)};
+  im.src=URL.createObjectURL(f)};
+function reset(){if(!img)return;flat=null;pts=[];sel=null;cv.style.display="block";cv.width=img.width;cv.height=img.height;cx.drawImage(img,0,0);
+  $("tools").style.display="block";$("nobox").style.display="none";status("画面の「左上」の角をタップ");cv.scrollIntoView()}
+$("redo").onclick=reset;
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
+/* 四隅から射影変換して正面画像にする */
+function solve(A,b){const n=b.length;for(let i=0;i<n;i++){let m=i;for(let r=i+1;r<n;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;
+  [A[i],A[m]]=[A[m],A[i]];[b[i],b[m]]=[b[m],b[i]];for(let r=i+1;r<n;r++){const q=A[r][i]/A[i][i];for(let c=i;c<n;c++)A[r][c]-=q*A[i][c];b[r]-=q*b[i]}}
+  const x=Array(n).fill(0);for(let i=n-1;i>=0;i--){let s=b[i];for(let c=i+1;c<n;c++)s-=A[i][c]*x[c];x[i]=s/A[i][i]}return x}
+function warp(){
+  const d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const W=1400,H=Math.round(W*(d(pts[0],pts[3])+d(pts[1],pts[2]))/(d(pts[0],pts[1])+d(pts[3],pts[2])));
+  if(!(H>100&&H<3000)){status("四隅が正しくありません");reset();return}
+  const dst=[[0,0],[W,0],[W,H],[0,H]],A=[],b=[];
+  dst.forEach(([u,v],i)=>{const {x,y}=pts[i];A.push([u,v,1,0,0,0,-u*x,-v*x]);b.push(x);A.push([0,0,0,u,v,1,-u*y,-v*y]);b.push(y)});
+  const h=solve(A,b),sw=img.width,sh=img.height,src=img.getContext("2d").getImageData(0,0,sw,sh).data;
+  const c=document.createElement("canvas");c.width=W;c.height=H;const g=c.getContext("2d"),out=g.createImageData(W,H);
+  for(let v=0;v<H;v++)for(let u=0;u<W;u++){const w=h[6]*u+h[7]*v+1,x=Math.round((h[0]*u+h[1]*v+h[2])/w),y=Math.round((h[3]*u+h[4]*v+h[5])/w);
+    if(x<0||y<0||x>=sw||y>=sh)continue;const i=(y*sw+x)*4,j=(v*W+u)*4;out.data[j]=src[i];out.data[j+1]=src[i+1];out.data[j+2]=src[i+2];out.data[j+3]=255}
+  g.putImageData(out,0,0);flat=c;draw();afterWarp()}
+function draw(){cv.width=flat.width;cv.height=flat.height;cx.drawImage(flat,0,0);cx.lineWidth=3;cx.strokeStyle="#0ff";cx.fillStyle="#0ff";cx.font="24px sans-serif";
+  for(const k in cur()){if(!steps[idx].keys.includes(k))continue;const [x,y,w,h]=cur()[k];cx.strokeRect(x*cv.width,y*cv.height,w*cv.width,h*cv.height);cx.fillText(label(k),x*cv.width,y*cv.height-4)}}
+function select(k){sel=k;document.querySelectorAll(".row.sel").forEach(e=>e.classList.remove("sel"));
+  $("nobox").style.display=k?"inline-block":"none";
+  if(k){$("r_"+k).classList.add("sel");status("「"+label(k)+"」の数値を指で囲んでください")}}
+function guideNext(){const k=steps[idx].keys.find(k=>!cur()[k]&&!skipped.has(k)&&$("v_"+k).value==="");select(k||null);
+  if(!k)status("黄色の値を画面と照合して「✓」を押してください")}
+async function afterWarp(){for(const k of steps[idx].keys)$("r_"+k).classList.remove("nophoto");
+  const i=idx,p=flat,ks=steps[idx].keys.filter(k=>cur()[k]);
+  for(const k of ks){if(idx!==i||flat!==p)return;await read(k)}
+  if(idx===i&&flat===p)guideNext()}
+$("nobox").onclick=()=>{if(sel){skipped.add(sel);guideNext()}};
+cv.onpointerdown=e=>{const p=pos(e);if(!flat){pts.push(p);cx.fillStyle="#f33";cx.beginPath();cx.arc(p.x,p.y,cv.width/100,0,7);cx.fill();
+    if(pts.length===4)warp();else status("次は「"+CORNER[pts.length]+"」の角をタップ")}
+  else if(sel){drag=p;cv.setPointerCapture(e.pointerId)}};
+cv.onpointermove=e=>{if(!drag)return;const p=pos(e);draw();cx.strokeStyle="#ff0";cx.strokeRect(drag.x,drag.y,p.x-drag.x,p.y-drag.y)};
+cv.onpointerup=async e=>{if(!drag)return;const p=pos(e),x=Math.min(p.x,drag.x),y=Math.min(p.y,drag.y),w=Math.abs(p.x-drag.x),h=Math.abs(p.y-drag.y);drag=null;
+  if(w<10||h<10){draw();return}const k=sel,i=idx,pic=flat;select(null);cur()[k]=[x/cv.width,y/cv.height,w/cv.width,h/cv.height];
+  try{localStorage.setItem("boxes3",JSON.stringify(all))}catch(e){}draw();await read(k);
+  if(idx===i&&flat===pic){skipped.add(k);guideNext()}};
+/* 前処理：拡大→白黒2値化（黒背景は反転） */
+function prep(k){const [x,y,w,h]=cur()[k],sw=w*flat.width,sh=h*flat.height,s=Math.max(1,100/sh),pad=20;
+  const c=document.createElement("canvas");c.width=Math.round(sw*s)+pad*2;c.height=Math.round(sh*s)+pad*2;const g=c.getContext("2d");
+  g.drawImage(flat,x*flat.width,y*flat.height,sw,sh,pad,pad,c.width-pad*2,c.height-pad*2);
+  const im=g.getImageData(pad,pad,c.width-pad*2,c.height-pad*2),d=im.data,hist=Array(256).fill(0),n=d.length/4;let sum=0;
+  for(let i=0;i<d.length;i+=4){const v=Math.max(d[i],d[i+1],d[i+2]);d[i]=v;hist[v]++;sum+=v}
+  let wb=0,sb=0,best=0,t=127;for(let i=0;i<256;i++){wb+=hist[i];if(!wb||wb===n)continue;sb+=i*hist[i];const m=sb/wb-(sum-sb)/(n-wb),q=wb*(n-wb)*m*m;if(q>best){best=q;t=i}}
+  let hi=0;for(let i=t+1;i<256;i++)hi+=hist[i];const inv=hi<n/2;
+  for(let i=0;i<d.length;i+=4){const v=((d[i]>t)!==inv)?255:0;d[i]=d[i+1]=d[i+2]=v}
+  g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.putImageData(im,pad,pad);return c}
+async function read(k){
+  const i=idx,pic=flat;
+  try{status("読取中…");
+    if(!worker){if(!window.Tesseract)throw new Error("OCR部品を読み込めません（初回は通信が必要）");
+      const w=await Tesseract.createWorker("eng");await w.setParameters({tessedit_char_whitelist:"0123456789.-",tessedit_pageseg_mode:"7"});worker=w}
+    const {data}=await worker.recognize(prep(k)),t=data.text.trim();
+    if(idx!==i||flat!==pic)return;
+    if(data.confidence<60||!/^-?\d+(\.\d+)?$/.test(t)){$("v_"+k).value="";stamp(k);mark(k,false);status(k+"：読取不可。手入力してください")}
+    else{$("v_"+k).value=t;stamp(k,shot);mark(k,true);status(k+"："+t+" を画面と照合してください（小数点と−に注意）")}
+    calc()
+  }catch(e){status("読取エラー："+e.message+"。手入力は使えます")}}
+/* HACOR（Duanら 2017）の項目別点数 */
+function hacorParts(hr,ph,gcs,pf,rr){return[
+  {n:"心拍数",val:hr+" /分",pt:hr>120?1:0,max:1,ref:"121以上で加点",todo:"発熱、痛み、脱水、不整脈、ショックを確認"},
+  {n:"pH",val:String(ph),pt:ph>=7.35?0:ph>=7.30?2:ph>=7.25?3:4,max:4,ref:"7.35未満で加点",todo:"PaCO₂と乳酸で原因を分ける。換気の補助（圧設定、リーク）を確認"},
+  {n:"GCS",val:String(gcs),pt:gcs>=15?0:gcs>=13?2:gcs>=11?5:10,max:10,ref:"14以下で加点",todo:"CO₂貯留、低血糖、薬剤などを確認。誤嚥のリスクと気道確保の必要性を評価"},
+  {n:"P/F比",val:pf.toFixed(0),pt:pf>200?0:pf>175?2:pf>150?3:pf>125?4:pf>100?5:6,max:6,ref:"200以下で加点",todo:"FiO₂、PEEP（EPAP）、リークを確認。原因疾患を再評価"},
+  {n:"呼吸数",val:rr+" /分",pt:rr<=30?0:rr<=35?1:rr<=40?2:rr<=45?3:4,max:4,ref:"31以上で加点",todo:"呼吸努力、同調、サポート圧、苦痛を確認"}]}
+function compute(v){
+  const R=[],has=(...a)=>a.every(k=>v[k]!==undefined&&Number.isFinite(v[k]));
+  const m=v.mode,vent=m!=="hfnc"&&m!=="nppv",ctl=m==="vcv"||m==="pcv";
+  const add=(name,val,unit,dig,note,warn,dep="")=>{if(Number.isFinite(val))R.push({name,val:val.toFixed(dig),unit,note,warn:warn?warn(val):false,dep:dep.split(" ").filter(Boolean)})};
+  let pbw=NaN;if(has("ht")&&v.ht>=130&&v.ht<=220)pbw=(v.sex==="f"?45.5:50)+0.91*(v.ht-152.4);
+  add("予測体重",pbw,"kg",1,"ARDSNet式");
+  const fi=has("fio2")&&v.fio2>=21&&v.fio2<=100?v.fio2/100:NaN;
+  const base=has("peeptot")?v.peeptot:v.peep, bk=has("peeptot")?"peeptot":"peep";
+  const dp=vent&&has("pplat")&&Number.isFinite(base)?v.pplat-base:NaN;
+  if(vent){
+    if(has("vte"))add("VT/予測体重",v.vte/pbw,"mL/kg",1,"目安 6（≤8）",x=>x>8,"vte");
+    let tau=NaN,src="",td="";if(has("rcexp")&&v.rcexp>0){tau=v.rcexp;src="機器の表示値";td="rcexp"}else if(has("vte","pef")&&v.pef!==0){tau=(v.vte/1000)/(Math.abs(v.pef)/60);src="VTe÷最大呼気流量の簡易近似";td="vte pef"}
+    add("呼気時定数 τ",tau,"秒",2,src,null,td);
+    if(has("rr","ti")&&v.rr>0){const te=60/v.rr-v.ti;if(te>0)add("呼気時間 ÷ τ",te/tau,"",1,"3未満はauto-PEEPを疑う",x=>x<3,"rr ti "+td)}
+    if(has("peep","peeptot"))add("auto-PEEP",v.peeptot-v.peep,"cmH2O",1,"total PEEP − PEEP",x=>x>=3,"peep peeptot");
+    if(dp>0){const d="pplat "+bk;
+      add("ドライビングプレッシャー ΔP",dp,"cmH2O",1,v.spont?"目安 <14。自発呼吸ありでは参考値（吸気ホールド中の呼吸努力を確認）":"目安 <14。自発呼吸がない状態で解釈",x=>x>=14,d);
+      add("プラトー圧",v.pplat,"cmH2O",0,"目安 <30",x=>x>=30,"pplat");
+      if(has("vte"))add("静肺コンプライアンス",v.vte/dp,"mL/cmH2O",1,has("peeptot")?"total PEEP使用":"auto-PEEPがないと仮定",null,d+" vte");
+      if(ctl&&!v.spont&&has("rr"))add("4DPRR",4*dp+v.rr,"",0,"4×ΔP＋呼吸数。低いほどよい",null,d+" rr")}
+    if(m==="vcv"&&has("ppeak","pplat","flow")&&v.flow>0&&v.ppeak>=v.pplat)add("気道抵抗",(v.ppeak-v.pplat)/(v.flow/60),"cmH2O/L/s",1,"矩形波のみ",x=>x>15,"ppeak pplat flow");
+    let mp=NaN,mn="",md="";
+    if(m==="vcv"&&dp>0&&has("ppeak","rr","vte")){mp=0.098*v.rr*(v.vte/1000)*(v.ppeak-dp/2);mn="VCV簡易式。目安 ≤17";md="ppeak rr vte pplat "+bk}
+    if(m==="pcv"&&has("ppeak","rr","vte")){mp=0.098*v.rr*(v.vte/1000)*v.ppeak;mn="PCV簡易式（Ppeak＝PEEP＋吸気圧とみなす）。誤差が大きめ。目安 ≤17";md="ppeak rr vte"}
+    add("Mechanical power",mp,"J/min",1,mn,x=>x>17,md);
+    add("MP/予測体重",mp/pbw,"J/min/kg",2,"体格で補正した値",null,md);
+    if(v.spont&&has("nadir","peep")&&v.nadir<v.peep){const po=v.nadir-v.peep;
+      add("ΔPocc",po,"cmH2O",1,"最低Paw − PEEP",null,"nadir peep");
+      add("推定Pmus",-0.75*po,"cmH2O",1,"目安 5〜15（15超はリスク域）",x=>x<5||x>15,"nadir peep");
+      if(has("ppeak"))add("推定ΔPL,dyn",(v.ppeak-v.peep)-(2/3)*po,"cmH2O",1,"高値の目安 >16",x=>x>16,"nadir peep ppeak")}
+    if(m==="psv"&&has("pplat","peep","ps"))add("PMI",v.pplat-(v.peep+v.ps),"cmH2O",1,"吸気ホールドで測定。約2〜3超は高努力の参考値（28例の研究）",null,"pplat peep ps");
+    if(v.spont&&has("p01"))add("P0.1",Math.abs(v.p01),"cmH2O",1,">3.5は高努力、≤1.0は低努力の疑い",x=>x<=1||x>3.5,"p01");
+    if(has("vte","rr"))add("分時換気量",v.vte*v.rr/1000,"L/min",1,"",null,"vte rr");
+    if(has("vte","rr","paco2"))add("Ventilatory ratio",(v.vte*v.rr*v.paco2)/(pbw*100*37.5),"",2,"高いほど死腔増大などを示唆（ARDSで予後と関連。確立した閾値なし）",null,"vte rr paco2");
+  }
+  if(has("pao2"))add("P/F比",v.pao2/fi,"",0,"",x=>x<200,"pao2 fio2");
+  if(has("spo2"))add("S/F比",v.spo2/fi,"",0,"SpO2 >97%では過小評価に注意",null,"spo2 fio2");
+  if(m==="hfnc"&&has("spo2","rr")&&v.rr>0)add("ROX index",v.spo2/fi/v.rr,"",2,"開始からの時間とあわせて解釈",x=>x<2.85,"spo2 fio2 rr");
+  if(m==="nppv"&&has("hr","ph","gcs","pao2","rr")&&Number.isFinite(fi)&&v.gcs>=3&&v.gcs<=15){
+    const pf=v.pao2/fi,g=v.gcs,r=v.rr;
+    const sc=hacorParts(v.hr,v.ph,g,pf,r).reduce((a,q)=>a+q.pt,0);
+    add("HACORスコア",sc,"点",0,"NPPV開始1時間後などで評価。>5は失敗の高リスク",x=>x>5,"hr ph gcs pao2 fio2 rr")}
+  return R}
+
+const EV={"VT/予測体重":"A","プラトー圧":"A","ドライビングプレッシャー ΔP":"B","4DPRR":"B","Mechanical power":"B","MP/予測体重":"B","Ventilatory ratio":"B","ROX index":"B","HACORスコア":"B","P/F比":"B",
+ "ΔPocc":"C","推定Pmus":"C","推定ΔPL,dyn":"C","P0.1":"C","PMI":"C","静肺コンプライアンス":"D","気道抵抗":"D","auto-PEEP":"D","呼気時定数 τ":"D","呼気時間 ÷ τ":"D"};
+/* 解説文：施設で監修して書き換える。[意味, まず確認, 検討, 注意] */
+const GUIDE_VER="解説 v0.2（2026-12-17 作成・監修前）";
+const GUIDE={
+"プラトー圧":{lim:v=>v>=30?"high":"ok",
+ high:["吸気終末の呼吸系の圧が高く、肺の過膨張が懸念されます","吸気ホールドで圧が平坦か、リークや呼吸努力がないか。気胸、片側挿管、無気肺、腹圧・胸壁の影響","VTの減量、PEEPの再評価、腹部・胸壁の要因への対応","急な上昇や循環の悪化があれば、緊張性気胸を直ちに評価。VTを下げたらPaCO₂とpHを確認"],
+ ok:["目安内です","呼吸努力があると正しく評価できないことがあります","現在の設定で経過を観察",""]},
+"ドライビングプレッシャー ΔP":{lim:v=>v>=14?"high":"ok",
+ high:["換気できる肺の大きさに対して、VTが大きい可能性があります","吸気ホールドが適切か、自発呼吸やauto-PEEPがないか","VTの減量。PEEPを変更して再測定。胸壁・腹部の評価","VTを下げたらPaCO₂とpHを確認"],
+ ok:["目安内です","呼吸努力やauto-PEEPがないか","設定変更後は再測定",""]},
+"VT/予測体重":{lim:v=>v>8?"high":v<4?"low":v>6.5?"mid":"ok",
+ high:["一回換気量が過大で、肺損傷のリスクがあります","身長と性別の入力、VTが呼気量か、強い呼吸努力がないか","VCVは設定VTを下げる。PCV・PSVは吸気圧やPSと呼吸努力を見直す","減量後はPaCO₂とpHを確認"],
+ mid:["8以下ですが、6を超えています","ARDSやそのリスクがあるか","ARDSでは6 mL/kgを目標に調整","減量後はPaCO₂とpHを確認"],
+ low:["一回換気量が少なく、低換気の可能性があります","リーク、気道閉塞、auto-PEEP、分時換気量、PaCO₂","原因への対応と設定の見直し","重症ARDSなどで意図した低換気かを確認"],
+ ok:["肺保護換気の範囲内です","身長の入力が正しいか","現在の設定で経過を観察",""]},
+"P0.1":{lim:v=>v>3.5?"high":v<=1?"low":"ok",
+ high:["呼吸ドライブが高く、過大な呼吸努力が疑われます","低酸素、高CO₂、アシドーシス、痛み、不安、せん妄、発熱、敗血症、サポート不足","原因の治療、吸気サポートの調整、鎮痛と鎮静の見直し","鎮静で抑える前に原因を検索。機種により過小評価あり"],
+ low:["呼吸ドライブが低い可能性があります","過鎮静、過剰なサポート、代謝性アルカローシス、中枢神経の異常","鎮静の軽減、サポートの漸減","無呼吸に注意"],
+ ok:["目安内です","数回測定して値が安定しているか","経過を観察",""]},
+"ΔPocc":{lim:v=>{const p=-0.75*v;return p>15?"high":p<5?"low":"ok"},
+ high:["呼吸努力が過大で、自発呼吸による肺損傷が懸念されます","呼気終末ホールド（1〜2秒、最大5秒）で正しく測れたか。P0.1、VT、苦痛や低酸素・アシドーシス","原因の治療、吸気サポートやPEEPの調整、鎮痛・鎮静。重症ARDSで持続する場合は筋弛緩も検討","変更後に再測定。推定値であり個人差があります"],
+ low:["呼吸努力が弱く、横隔膜の廃用が懸念されます","過剰なサポート、過鎮静、神経筋の異常","サポートの漸減、鎮静の軽減","漸減中は呼吸数、VT、ガス交換を確認"],
+ ok:["呼吸努力は目安内です（推定Pmus 5〜15）","推定ΔPL,dynが16を超えていないか","経過を観察",""]}};
+let roxStage=0;try{localStorage.removeItem("roxrec")}catch(e){}
+/* ROX：開始からの時間の区分（0未選択,1:2時間未満,2:2〜6,3:6〜12,4:12以降）。失敗予測の閾値は2・6・12時間の値で、時点の間は直前の値を使う（この運用は本アプリの設計） */
+const STAGES=["2時間未満","2〜6時間","6〜12時間","12時間以降"];
+const cutAt=g=>g>=4?3.85:g===3?3.47:2.85;
+function roxState(x,g){const c=cutAt(g);
+  if(x>=4.88)return{st:"ok",word:"低リスク",c};
+  if(x<c)return{st:"high",word:g>=2?"失敗リスク":"低値",c};
+  return{st:"mid",word:g>=2?"判定保留":"要観察",c}}
+function fold(key,title,html){return `<details class="fold" data-gen="${key}"${genOpen.has(key)?" open":""}><summary>${title}</summary>${html}</details>`}
+const RECHECK={
+ high:{mins:[30,60],title:"30〜60分後に再計算",acts:["今すぐベッドサイドで、呼吸様式（努力呼吸・奇異呼吸）、意識、循環を評価","流量、FiO₂、カニューラの装着、リークを確認して調整","痰、体位、疼痛、不安など、改善できる原因に対応","再計算で上がらない・下がる、または悪化の所見があれば、待たずに挿管を含む呼吸管理の強化を上級医と検討"]},
+ mid:{mins:[60,120],title:"1〜2時間後に再計算",acts:["原因疾患の治療と、流量・FiO₂の設定を見直す","呼吸数が高いときは、努力呼吸と苦痛を確認","再計算で上がっていれば継続。横ばいなら原因を再評価。下がれば「失敗リスク」と同じ対応"]},
+ ok:{mins:null,title:"次の節目で再計算",acts:["HFNCを継続。安定していれば、FiO₂・流量の漸減を検討","節目の間も、呼吸数・SpO₂・努力呼吸を通常どおり観察","悪化の所見があれば、節目を待たずに再計算"]}};
+const NEXTMS=["開始からの時間を選ぶと表示されます","開始から2時間の時点","開始から6時間の時点","開始から12時間の時点","12時間以降は、数時間ごと"];
+function roxDetail(j){
+  const v=k=>Number($("v_"+k).value),x=j.x,t=Math.min(...j.r.dep.map(k=>+at[k]||Date.now())),R=roxState(x,roxStage);
+  const pos=y=>Math.max(0,Math.min(100,(y-2)/6*100)),a=pos(R.c),b=pos(4.88);
+  const spo2=v("spo2"),fio2=v("fio2"),rr=v("rr"),urgent=spo2<90||rr>=35,rc=RECHECK[R.st];
+  const when=roxStage===0?"開始からの時間を選ぶと、その時点の閾値で判定します（未選択は最も低い閾値 2.85 で判定）"
+    :roxStage===1?"開始2時間未満は、失敗予測の閾値がまだありません":"この時点の失敗予測の閾値は "+R.c+" 未満";
+  const clock=m=>hm(new Date(t+m*6e4));
+  const at_=rc.mins?`測定 ${hm(new Date(t))} から ${rc.mins[0]}〜${rc.mins[1]}分後（${clock(rc.mins[0])}〜${clock(rc.mins[1])}頃）`:`次の節目：${NEXTMS[roxStage]}`;
+  return `<h3>ROX index：${R.word}</h3>
+  ${urgent?'<p class="mean" style="color:#ff8a80">⚠ SpO₂ 90%未満か呼吸数35以上です。ROXの値にかかわらず直ちに評価してください</p>':""}
+  <p class="mean">酸素化が良く、呼吸が落ち着いているほど高くなる指標です</p>
+  <div class="formula">（SpO₂ ${spo2} ÷ FiO₂ ${(fio2/100).toFixed(2)}）÷ 呼吸数 ${rr}<br>＝ <b>${j.val}</b></div>
+  <div class="gauge" style="background:linear-gradient(90deg,#ff5a52 0 ${a}%,#ffc53d ${a}% ${b}%,#3ecf8e ${b}% 100%)"><i style="left:${pos(x)}%">▼${j.val}</i><span style="left:${a}%">${R.c}</span><span style="left:${b}%">4.88</span></div>
+  <dl><dt>HFNC開始から</dt></dl><div class="chips">${STAGES.map((n,i)=>`<button class="chip2${roxStage===i+1?" on":""}" data-stage="${i+1}">${n}</button>`).join("")}</div>
+  <div class="note">${when}　${j.e}</div>
+  <div class="recheck"><dl><dt>再評価の予定</dt></dl><div class="when">${rc.title}</div><div class="note">${at_}</div>
+   <dl><dt>${R.st==="ok"?"再計算までの対応":"再計算までにすること"}</dt>${rc.acts.map(q=>"<dd>・"+q+"</dd>").join("")}</dl>
+   ${rc.mins?`<div class="note">次の節目：${NEXTMS[roxStage]}</div>`:""}</div>
+  ${fold("rox_exp","詳しい説明（ROXとは）",`<dl><dt>ROXとは</dt><dd>SpO₂/FiO₂（S/F比）を、呼吸数で割った値です。名前は Respiratory rate-OXygenation index の略です</dd>
+   <dt>何が分かるか</dt><dd>分子は酸素化、分母は呼吸の負担を表します。酸素化が悪い、または呼吸が速いほど値が下がり、HFNCだけでは足りていない可能性を示します</dd>
+   <dt>計算例</dt><dd>SpO₂ 95%、FiO₂ 0.40、呼吸数 20 → （95÷0.40）÷20 ＝ 11.9<br>SpO₂ 90%、FiO₂ 0.80、呼吸数 32 → （90÷0.80）÷32 ＝ 3.5</dd>
+   <dt>目安の値</dt><dd><table class="tbl"><tr><th>開始から</th><th>判定</th></tr><tr><td>2時間</td><td>2.85未満で失敗を予測</td></tr><tr><td>6時間</td><td>3.47未満で失敗を予測</td></tr><tr><td>12時間</td><td>3.85未満で失敗を予測</td></tr><tr><td>いずれの時点</td><td>4.88以上は低リスク</td></tr></table></dd>
+   <dt>読み方の注意</dt><dd>閾値を下回れば失敗の可能性は高い一方、上回っていても失敗を否定できません（特異度が高く、感度は高くありません）</dd></dl>`)}
+  ${fold("rox_how","評価方法（いつ・何を測るか）",`<dl><dt>1. いつ</dt><dd>HFNC開始後の2・6・12時間、その後も定期的に。悪化の所見があれば、そのつど</dd>
+   <dt>2. 何を測るか</dt><dd>SpO₂（波形が安定した値）、HFNCに設定したFiO₂、呼吸数。この3つを、ほぼ同じ時刻に測ります</dd>
+   <dt>3. 呼吸数</dt><dd>1分間数えるのが確実です。モニターの値はずれることがあります</dd>
+   <dt>4. 判定</dt><dd>4.88以上は低リスク。開始からの時間ごとの閾値を下回れば失敗リスク。その間は経過観察</dd>
+   <dt>5. 併せて見るもの</dt><dd>努力呼吸、奇異呼吸、意識、循環、PaCO₂。数値だけで判断しません</dd>
+   <dt>6. このアプリでの使い方</dt><dd>HFNC開始からの時間を選ぶと、閾値が切り替わります。再計算の時刻は、測定時刻から数えて表示します</dd></dl>`)}
+  ${fold("rox_evi","根拠と使えない場面",`<dl><dt>根拠</dt><dd>Roca ら（AJRCCM 2019）。4.88以上は低リスク。2時間で2.85未満、6時間で3.47未満、12時間で3.85未満は失敗を予測</dd>
+   <dt>対象</dt><dd>主に肺炎による急性低酸素性呼吸不全。CO₂貯留、心原性肺水腫、抜管後などにはそのまま当てはめない</dd>
+   <dt>注意</dt><dd>SpO₂ 97%超では実際の酸素化より高く出ることがあります。閾値以上でも安全とは限りません</dd>
+   <dt>再評価の間隔</dt><dd>30〜60分、1〜2時間は、このアプリの目安です（研究で決まった間隔ではありません）。施設の方針に合わせて変更してください</dd></dl><p class="ver">${GUIDE_VER}</p>`)}
+  <div class="info"><div><span>根拠</span><b>B：予後との関連（観察研究）</b></div></div>`}
+let hacorOpen=false;
+function hacorDetail(j){
+  const v=k=>Number($("v_"+k).value),pf=v("pao2")/(v("fio2")/100),P=hacorParts(v("hr"),v("ph"),v("gcs"),pf,v("rr"));
+  const up=P.filter(q=>q.pt>0).sort((a,b)=>b.pt-a.pt),urgent=[v("ph")<7.25?"pH 7.25未満":"",v("gcs")<=10?"GCS 10以下":"",pf<=100?"P/F比100以下":""].filter(Boolean);
+  return `<h3>HACOR ${j.val}点：${j.word}</h3>
+  ${urgent.length?`<p class="mean" style="color:#ff8a80">⚠ ${urgent.join("、")}です。合計点にかかわらず直ちに評価してください</p>`:""}
+  <p class="mean">点数が高いほど、NPPVがうまくいかない可能性が高くなります（5点を超えると高リスク）</p>
+  <h3>内訳</h3>${P.map(q=>`<div class="pt${q.pt?" on":""}"><div><span>${q.n}　<b>${q.val}</b></span><strong>${q.pt}点</strong></div><div class="pbar"><i style="width:${q.pt/q.max*100}%"></i></div><small>${q.ref}（最大${q.max}点）</small></div>`).join("")}
+  <dl><dt>次にすること（点の高い順）</dt>${up.length?up.map(q=>`<dd>・<b>${q.n}</b>：${q.todo}</dd>`).join(""):"<dd>・加点はありません。経過を観察</dd>"}
+  ${j.st==="high"?"<dd>・挿管を含む呼吸管理の強化を上級医と検討</dd>":"<dd>・時間をおいて再評価</dd>"}</dl>
+  ${fold("hacor_exp","詳しい説明（HACORとは）",`<dl><dt>HACORとは</dt><dd>Heart rate（心拍数）、Acidosis（pH）、Consciousness（意識＝GCS）、Oxygenation（P/F比）、Respiratory rate（呼吸数）の頭文字です。5項目の点数を足します（最大25点）</dd>
+   <dt>何が分かるか</dt><dd>NPPVで治療が成功するか、挿管が必要になるかの見込みです。点数が高いほど、失敗しやすくなります</dd>
+   <dt>計算例</dt><dd>心拍数130（1点）、pH 7.30（2点）、GCS 15（0点）、P/F比160（3点）、呼吸数30（0点）→ 合計6点で高リスク</dd>
+   <dt>読み方の注意</dt><dd>5点以下でも失敗はあります（感度は高くありません）。点数は、挿管を判断する材料の一つです</dd></dl>`)}
+  ${fold("hacor_how","評価方法（いつ・何を測るか・点数表）",`<dl><dt>1. いつ</dt><dd>NPPV開始から1時間後が基準です。その後も、悪化したときや設定を変えたときに再評価します</dd>
+   <dt>2. 何を測るか</dt><dd>心拍数、動脈血pH、GCS、P/F比（PaO₂ ÷ FiO₂）、呼吸数。血液ガスが必要です</dd>
+   <dt>3. 点数表</dt><dd><table class="tbl"><tr><th>項目</th><th>点数</th></tr>
+   <tr><td>心拍数</td><td>120以下 0／121以上 1</td></tr>
+   <tr><td>pH</td><td>7.35以上 0／7.30〜7.34 2／7.25〜7.29 3／7.25未満 4</td></tr>
+   <tr><td>GCS</td><td>15 0／13〜14 2／11〜12 5／10以下 10</td></tr>
+   <tr><td>P/F比</td><td>201以上 0／176〜200 2／151〜175 3／126〜150 4／101〜125 5／100以下 6</td></tr>
+   <tr><td>呼吸数</td><td>30以下 0／31〜35 1／36〜40 2／41〜45 3／46以上 4</td></tr></table></dd>
+   <dt>4. 判定</dt><dd>合計が5点を超えると高リスク。内訳で、点を上げている項目から対応します</dd>
+   <dt>5. 併せて見るもの</dt><dd>マスクのリーク、同調、呼吸努力、意識、循環。鎮静中はGCSの解釈に注意</dd></dl>`)}
+  ${fold("hacor_evi","根拠と使えない場面",`<dl><dt>根拠</dt><dd>Duanら（Intensive Care Med 2017）。低酸素血症でNPPVを使う患者で作成。開始1時間で5点超は失敗の予測に有用</dd>
+   <dt>注意</dt><dd>5点以下でも失敗はあります。挿管の判断は点数だけで行わないでください</dd></dl><p class="ver">${GUIDE_VER}</p>`)}
+  <div class="info"><div><span>時刻</span>${j.e.replace("測定 ","")}</div><div><span>根拠</span><b>B：予後との関連（観察研究）</b></div></div>`}
+let picked=null,pickedByUser=false;const LBL={high:"高値",low:"低値",mid:"注意",ok:"目安内"};
+const NAME={"プラトー圧":"プラトー圧","ドライビングプレッシャー ΔP":"ΔP（駆動圧）","VT/予測体重":"VT/予測体重","ΔPocc":"ΔPocc","P0.1":"P0.1","ROX index":"ROX index","HACORスコア":"HACOR"};
+const EVTEXT={A:"介入試験あり",B:"予後との関連（観察研究）",C:"生理学的な検証",D:"呼吸生理に基づく評価"};
+function judge(n,r,v,R){
+  const t=r?r.dep.map(k=>at[k]).filter(Boolean).map(Number):[],lo=t.length?Math.min(...t):0;
+  const old=t.length>0&&(Math.max(...t)-lo>15*6e4||Date.now()-lo>60*6e4),e=lo?"測定 "+hm(new Date(lo)):"";
+  if(!r)return{n,st:"none",word:"未測定",val:"—",unit:"",e};
+  const x=parseFloat(r.val),g=GUIDE[n];let st,word;
+  if(n==="ROX index"){const q=roxState(x,roxStage);st=q.st;word=q.word}
+  else if(n==="HACORスコア"){st=x>5?"high":"ok";word=x>5?"高リスク":"5点以下"}
+  else{st=g.lim(x);const pl=R.find(q=>q.name==="推定ΔPL,dyn");if(n==="ΔPocc"&&st==="ok"&&pl&&pl.warn)st="mid";
+    word=n==="ΔPocc"&&st!=="ok"?{high:"努力過大",low:"努力低下",mid:"注意"}[st]:LBL[st]}
+  if(old){st="none";word="要再測定"}
+  return{n,st,word,val:r.val,unit:r.unit,e,r,x,old}}
+const genOpen=new Set();
+function gauge(x,min,max,bands,ticks,lab){const pc=y=>Math.max(0,Math.min(100,(y-min)/(max-min)*100));
+  const g=bands.map(([a,b,c])=>`${c} ${pc(a)}% ${pc(b)}%`).join(",");
+  return `<div class="gauge" style="background:linear-gradient(90deg,${g})"><i style="left:${pc(x)}%">▼${lab!==undefined?lab:x}</i>${ticks.map(t=>`<span style="left:${pc(t)}%">${t}</span>`).join("")}</div>`}
+function genDetail(j,spont){const n=j.n,g=GUIDE[n],v=k=>Number($("v_"+k).value),x=j.x,pbw=($("sex").value==="f"?45.5:50)+0.91*(Number($("ht").value)-152.4);
+  const base=$("v_peeptot").value!==""&&!pending.has("peeptot")?v("peeptot"):v("peep");
+  const C={
+   "ドライビングプレッシャー ΔP":{title:"ΔP（駆動圧）",mean:"肺の大きさに対して、1回の換気で肺にかかる圧の負担です。小さいほど肺にやさしい換気です",
+     formula:`プラトー圧 ${v("pplat")} − PEEP ${base}<br>＝ <b>${j.val}</b> cmH₂O`,
+     gauge:gauge(x,0,30,[[0,14,"#3ecf8e"],[14,30,"#ff5a52"]],[14]),
+     ref:"Amatoら（NEJM 2015）、Aoyamaら（Crit Care Med 2018）。ΔPが低いほど生存率と関連",
+     lim:"自発呼吸があるとPplatが正しく測れず、参考値になります。auto-PEEPがあるときは、total PEEPを使います",
+     key:"dp"},
+   "プラトー圧":{title:"プラトー圧",mean:"吸気の終わりに、肺と胸郭にかかっている圧です。高いと肺が過度に膨らむ危険があります",
+     formula:`吸気ホールドで平らになった圧<br><b>${j.val}</b> cmH₂O`,
+     gauge:gauge(x,0,40,[[0,30,"#3ecf8e"],[30,40,"#ff5a52"]],[30]),
+     ref:"ARDSNet（NEJM 2000）。低一回換気量とプラトー圧30 cmH₂O以下の制限で、死亡率が低下",
+     lim:"自発呼吸や強い呼吸努力があると、正しく測れません。胸壁や腹部が硬い患者さんでは、肺にかかる圧は表示より低いことがあります",key:"pl"},
+   "VT/予測体重":{title:"VT/予測体重",mean:"1回換気量を、体の大きさ（予測体重）で割った値です。肺が小さい人ほど、少ない量で足ります",
+     formula:`VTe ${v("vte")} mL ÷ 予測体重 ${pbw.toFixed(1)} kg<br>＝ <b>${j.val}</b> mL/kg`,
+     gauge:gauge(x,2,12,[[2,4,"#4aa8ff"],[4,6.5,"#3ecf8e"],[6.5,8,"#ffc53d"],[8,12,"#ff5a52"]],[4,6.5,8]),
+     ref:"ARDSNet（NEJM 2000）。6 mL/kgは12 mL/kgより死亡率が低い。ARDS以外でも、肺保護換気が標準です",
+     lim:"予測体重は身長と性別から計算します（実体重ではありません）。身長の入力が違うと値が変わります",key:"vt"},
+   "ΔPocc":{title:"ΔPocc",mean:"呼気の終わりに気道を閉塞したとき、患者さんの吸う力で圧がどれだけ下がるかを示します。食道内圧を使わずに、呼吸努力を推定できます",
+     formula:`最低Paw ${v("nadir")} − PEEP ${v("peep")} ＝ <b>${j.val}</b><br>推定Pmus ＝ 0.75 × |ΔPocc| ＝ <b>${(-0.75*x).toFixed(1)}</b> cmH₂O`,
+     gauge:gauge(-0.75*x,0,25,[[0,5,"#4aa8ff"],[5,15,"#3ecf8e"],[15,25,"#ff5a52"]],[5,15],(-0.75*x).toFixed(1)),
+     ref:"Bertoniら（2019）。食道内圧を使わずに、高い呼吸努力（Pmus >10）を検出（AUROC 0.92）。15 cmH₂O超をリスク域とする基準もあります",
+     lim:"呼気終末ホールド（1〜2秒、最大5秒）で、患者さんが力まずに測れた値を使います。推定値には個人差があります",key:"occ"},
+   "P0.1":{title:"P0.1",mean:"吸い始めの0.1秒で気道の圧がどれだけ下がるかを示し、脳からの呼吸の指令（呼吸ドライブ）の強さを表します",
+     formula:`P0.1の表示値<br><b>${j.val}</b> cmH₂O（絶対値）`,
+     gauge:gauge(x,0,6,[[0,1,"#4aa8ff"],[1,3.5,"#3ecf8e"],[3.5,6,"#ff5a52"]],[1,3.5]),
+     ref:"呼吸努力の検出で報告されています（高努力の検出AUROC約0.81、呼吸器の表示値）。機種ごとの測り方の差があります",
+     lim:"機種によっては閉塞せずに推定しており、過小評価のことがあります。数回測って安定した値を使ってください",
+     key:"p01"}}[n];
+  const t=g[j.st==="mid"&&!g.mid?"ok":j.st].slice(),pl=n==="ΔPocc"?document.querySelector("#out")&&null:null;
+  return `<h3>${C.title}：${j.word}</h3>
+  <p class="mean">${C.mean}</p>
+  <div class="formula">${C.formula}</div>${C.gauge}
+  <div class="note">${n==="ΔPocc"&&j.st==="mid"?"Pmusは目安内ですが、推定ΔPL,dynが高値です":t[0]}${(n==="ドライビングプレッシャー ΔP"||n==="プラトー圧")&&spont?"（自発呼吸ありのため参考値）":""}</div>
+  <dl><dt>次にすること</dt>${t[1]?`<dd>・<b>確認</b>：${t[1]}</dd>`:""}${t[2]?`<dd>・<b>検討</b>：${t[2]}</dd>`:""}${t[3]?`<dd>・<b>注意</b>：${t[3]}</dd>`:""}</dl>
+  <details data-gen="${C.key}"${genOpen.has(C.key)?" open":""}><summary>詳しく（根拠と使えない場面）</summary><dl><dt>根拠</dt><dd>${C.ref}</dd><dt>注意</dt><dd>${C.lim}</dd></dl><p class="ver">${GUIDE_VER}</p></details>
+  <div class="info"><div><span>時刻</span>${j.e.replace("測定 ","")}</div><div><span>根拠</span><b>${EV[n]}：${EVTEXT[EV[n]]}</b></div></div>`}
+function detail(j,spont,R){
+  window.__R=R;
+  if(!j||!j.r)return"";const n=j.n,g=GUIDE[n],head=`<h3>${NAME[n]}：${j.word}</h3><div class="info"><div><span>目安</span>${j.r.note}</div>${j.e?`<div><span>時刻</span>${j.e.replace("測定 ","")}</div>`:""}${EV[n]?`<div><span>根拠</span><b>${EV[n]}：${EVTEXT[EV[n]]}</b></div>`:""}</div>`;
+  if(j.old)return head+'<p class="stale">値が古いか時刻差があるため、解説を表示しません。再測定してください。</p>';
+  if(n==="ROX index")return roxDetail(j);
+  if(n==="HACORスコア")return hacorDetail(j);
+  if(["ドライビングプレッシャー ΔP","P0.1","プラトー圧","VT/予測体重","ΔPocc"].includes(n)&&!j.old)return genDetail(j,spont);
+  if(!g)return head;
+  const t=g[j.st==="mid"&&!g.mid?"ok":j.st].slice(),pl=R.find(q=>q.name==="推定ΔPL,dyn");
+  if(n==="ΔPocc"&&j.st==="mid")t[0]="Pmusは目安内ですが、推定ΔPL,dynが高値です";
+  if(spont&&(n==="プラトー圧"||n==="ドライビングプレッシャー ΔP"))t[1]+="。自発呼吸ありのため参考値";
+  const extra=n==="ΔPocc"?`<p>推定Pmus ${(-0.75*j.x).toFixed(1)}${pl?"／推定ΔPL,dyn "+pl.val:""} cmH2O</p>`:"";
+  return head+extra+`<dl>${["意味","まず確認","検討","注意"].map((h,i)=>t[i]?`<dt>${h}</dt><dd>${t[i]}</dd>`:"").join("")}</dl><p class="ver">${GUIDE_VER}</p>`}
+function calc(){
+  const v={sex:$("sex").value,mode:$("mode").value,spont:path==="spont"};
+  for(const [k] of F){const s=$("v_"+k).value;if(s!==""&&!pending.has(k))v[k]=Number(s)}
+  if($("ht").value!=="")v.ht=Number($("ht").value);
+  const R=compute(v),now=Date.now();
+  $("time").textContent=(pending.size?"未確認 "+pending.size+" 件（計算に未使用）。":"")+"時刻は、計算に使った値のうち一番古いものです（手入力は入力した時刻、撮影は写真の時刻）。";
+  const card=r=>{const t=r.dep.map(k=>at[k]).filter(Boolean).map(Number);
+    return `<div class="res${r.warn?" warn":""}"><div>${r.warn?"⚠ ":""}${r.name}${EV[r.name]?" ["+EV[r.name]+"]":""}<small>${r.note}</small></div><div><b>${r.val} ${r.unit}</b><em>${t.length?hm(new Date(Math.min(...t))):""}</em></div></div>`};
+  const main=v.mode==="hfnc"?["ROX index"]:v.mode==="nppv"?["HACORスコア"]:["プラトー圧","ドライビングプレッシャー ΔP","VT/予測体重",...(v.spont?["P0.1","ΔPocc"]:[])];
+  const J=main.map(n=>judge(n,R.find(x=>x.name===n),v,R));
+  const bad=J.filter(j=>["high","low","mid"].includes(j.st)),miss=J.filter(j=>j.st==="none");
+  if(!pickedByUser||!J.some(j=>j.n===picked&&j.r))picked=(bad[0]||J.find(j=>j.r)||{}).n;
+  const other=R.filter(r=>r.warn&&!main.includes(r.name)).map(r=>r.name);
+  const sum=bad.length?`<div id="sum" class="bad">⚠ 確認が必要：${bad.map(j=>NAME[j.n]).join("、")}</div>`
+    :miss.length?`<div id="sum" class="none">未測定・要再測定が ${miss.length}項目あります</div>`:`<div id="sum"${other.length?' class="none"':""}>${J.map(j=>NAME[j.n]).join("・")}は目安内です${other.length?"<br>⚠ ほかに要確認："+other.join("、"):""}<div class="note">患者さんが安全という意味ではありません</div></div>`;
+  const top=sum+(bad.length&&miss.length?`<div class="note">ほかに未測定・要再測定が ${miss.length}項目</div>`:"")+'<div class="tiles">'
+    +J.map(j=>`<button class="tile ${j.st}${j.n===picked?" sel":""}" data-t="${j.n}"><span class="nm">${NAME[j.n]}</span><b>${j.val}</b><u>${j.unit||"&nbsp;"}</u><span class="st">${j.word}</span></button>`).join("")
+    +'</div><div class="note">タイルを押すと解説が下に出ます</div>'+(picked?`<div id="detail">${detail(J.find(j=>j.n===picked),v.spont,R)}</div>`:"");
+  const rest=R.filter(r=>!main.includes(r.name)),w=rest.filter(r=>r.warn).length,open=$("more")?.open;
+  $("out").innerHTML=`${top}<details id="more"${open?" open":""}><summary>その他の指標（${rest.length}件）${w?' <span class="alert">⚠ '+w+'件</span>':""}</summary>${rest.map(card).join("")}</details>`
+  nextLabel();manualProg()}
+setInterval(calc,60000);
+$("out").addEventListener("toggle",e=>{const d=e.target.dataset||{};if(d.gen)e.target.open?genOpen.add(d.gen):genOpen.delete(d.gen)},true);
+$("out").addEventListener("click",e=>{const sg=e.target.closest("[data-stage]");if(sg){const n=+sg.dataset.stage;roxStage=roxStage===n?0:n;calc();return}
+  const t=e.target.closest("[data-t]");if(!t)return;picked=t.dataset.t;pickedByUser=true;calc();$("detail")&&$("detail").scrollIntoView({behavior:"smooth",block:"nearest"})});
+
+/* 初回の使い方ガイド */
+const HELP=[["1. 状況を選ぶ",'<p>状況を選んだあと、「手入力」か「撮影」を選びます。手入力では、測る順番と、各項目の見る場所・意味・目安（？ボタン）が表示されます。撮影では、何を何回撮るかが表示されます。</p>'],
+["2. 四隅をタップ",'<svg viewBox="0 0 300 180"><rect x="40" y="30" width="220" height="130" fill="#000" stroke="#789"/><g fill="#ff5a52" font-size="16"><circle cx="40" cy="30" r="9"/><circle cx="260" cy="30" r="9"/><circle cx="260" cy="160" r="9"/><circle cx="40" cy="160" r="9"/></g><g fill="#fff" font-size="18" text-anchor="middle"><text x="62" y="54">①</text><text x="238" y="54">②</text><text x="238" y="148">③</text><text x="62" y="148">④</text></g></svg><p>撮影後、画面の角を番号順にタップすると傾きが直ります。</p>'],
+["3. 数値を囲んで確認",'<svg viewBox="0 0 300 120"><rect x="40" y="10" width="220" height="100" fill="#000"/><text x="150" y="75" fill="#fff" font-size="40" text-anchor="middle">22</text><rect x="110" y="35" width="80" height="52" fill="none" stroke="#ff0" stroke-width="3" stroke-dasharray="7 4"/></svg><p>案内された数値を指で囲みます。黄色の値は画面と見比べて「✓」。✓がない値は計算に使いません。</p>']];
+let hi=0;
+function help(i){hi=i;$("help").style.display="flex";$("hbody").innerHTML="<h2>"+HELP[i][0]+"</h2>"+HELP[i][1];$("hnext").textContent=i===HELP.length-1?"始める":"次へ"}
+function closeHelp(){$("help").style.display="none";try{localStorage.setItem("seen","1")}catch(e){}}
+$("q").onclick=()=>help(0);$("hclose").onclick=closeHelp;$("hnext").onclick=()=>hi<HELP.length-1?help(hi+1):closeHelp();
+screen("home");let seen=false;try{seen=localStorage.getItem("seen")==="1"}catch(e){}if(!seen)help(0);
+</script></body></html>
